@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ticker 股票交易系統</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 20px; background-color: #f0f2f5; color: #1c1e21; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+        h1 { color: #1877f2; text-align: center; margin-bottom: 30px; }
+
+        .info-card { display: flex; justify-content: space-between; background: #f7f8fa; padding: 20px; border-radius: 10px; margin-bottom: 30px; border: 1px solid #ddd; }
+        .info-item { text-align: center; flex: 1; }
+        .info-label { font-size: 0.9em; color: #65676b; margin-bottom: 5px; }
+        .info-value { font-size: 1.4em; font-weight: bold; color: #1c1e21; }
+
+        .trade-section { background: #fff; padding: 20px; border-radius: 10px; border: 1px solid #e4e6eb; margin-bottom: 30px; }
+        .trade-form { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+        .form-group { display: flex; flex-direction: column; gap: 5px; }
+        input { padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 1em; width: 120px; }
+        label { font-size: 0.85em; font-weight: bold; color: #4b4f56; }
+
+        .btn { padding: 10px 20px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; transition: opacity 0.2s; }
+        .btn:active { transform: translateY(1px); }
+        .btn-buy { background-color: #42b72a; color: white; }
+        .btn-sell { background-color: #fa3e3e; color: white; }
+        .btn-refresh { background-color: #1877f2; color: white; float: right; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 15px; text-align: left; border-bottom: 1px solid #f0f2f5; }
+        th { background-color: #f8fafc; color: #65676b; font-size: 0.9em; text-transform: uppercase; }
+        .positive { color: #42b72a; font-weight: bold; }
+        .negative { color: #fa3e3e; font-weight: bold; }
+
+        .status-msg { margin-top: 10px; padding: 10px; border-radius: 6px; display: none; }
+        .success { background: #e7f3ff; color: #1877f2; display: block; }
+        .error { background: #ffebe8; color: #fa3e3e; display: block; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <button class="btn btn-refresh" onclick="loadPortfolio()">🔄 重新整理</button>
+    <h1>📈 Ticker 交易系統</h1>
+
+    <!-- 帳戶資訊 -->
+    <div class="info-card">
+        <div class="info-item">
+            <div class="info-label">使用者</div>
+            <div id="username" class="info-value">-</div>
+        </div>
+        <div class="info-item">
+            <div class="info-label">現金餘額</div>
+            <div id="cashBalance" class="info-value">$0</div>
+        </div>
+        <div class="info-item">
+            <div class="info-label">總資產價值</div>
+            <div id="totalAssets" class="info-value">$0</div>
+        </div>
+    </div>
+
+    <!-- 交易操作區 -->
+    <div class="trade-section">
+        <h3>🚀 快速交易</h3>
+        <div class="trade-form">
+            <div class="form-group">
+                <label>股票代號</label>
+                <input type="text" id="trade-symbol" placeholder="例如: 2330">
+            </div>
+            <div class="form-group">
+                <label>數量 (股)</label>
+                <input type="number" id="trade-quantity" placeholder="0">
+            </div>
+            <div class="form-group">
+                <label>價格</label>
+                <input type="number" id="trade-price" placeholder="0.0">
+            </div>
+            <button class="btn btn-buy" onclick="executeTrade('buy')">買入</button>
+            <button class="btn btn-sell" onclick="executeTrade('sell')">賣出</button>
+        </div>
+        <div id="status-msg" class="status-msg"></div>
+    </div>
+
+    <!-- 持股清單 -->
+    <h3>📋 我的持股明細</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>股票代號</th>
+                <th>股數</th>
+                <th>平均成本</th>
+                <th>目前市價 (模擬)</th>
+                <th>目前價值</th>
+                <th>未實現損益</th>
+            </tr>
+        </thead>
+        <tbody id="portfolio-body">
+            <!-- 資料會動態插入這裡 -->
+        </tbody>
+    </table>
+</div>
+
+<script>
+    const USER_ID = 1; // 預設使用 ID 為 1 的使用者
+
+    async function loadPortfolio() {
+        try {
+            const response = await fetch(`/api/portfolio/${USER_ID}`);
+            if (!response.ok) throw new Error('無法取得資料，請確認使用者 ID 1 是否已建立');
+
+            const data = await response.json();
+
+            document.getElementById('username').innerText = data.username;
+            document.getElementById('cashBalance').innerText = `$${data.cashBalance.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+            document.getElementById('totalAssets').innerText = `$${data.totalAssets.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+
+            const tbody = document.getElementById('portfolio-body');
+            tbody.innerHTML = '';
+
+            if (data.items.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#999;">目前尚無持股</td></tr>';
+            }
+
+            data.items.forEach(item => {
+                const row = document.createElement('tr');
+                const plClass = item.unrealizedPL >= 0 ? 'positive' : 'negative';
+                const plSign = item.unrealizedPL >= 0 ? '+' : '';
+
+                row.innerHTML = `
+                    <td><strong>${item.symbol}</strong></td>
+                    <td>${item.quantity.toLocaleString()}</td>
+                    <td>$${item.averageCost.toFixed(2)}</td>
+                    <td>$${item.currentPrice.toFixed(2)}</td>
+                    <td>$${item.currentValue.toLocaleString()}</td>
+                    <td class="${plClass}">${plSign}$${item.unrealizedPL.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
+                `;
+                tbody.appendChild(row);
+            });
+        } catch (error) {
+            showStatus(error.message, 'error');
+        }
+    }
+
+    async function executeTrade(type) {
+        const symbol = document.getElementById('trade-symbol').value.toUpperCase();
+        const quantity = parseInt(document.getElementById('trade-quantity').value);
+        const price = parseFloat(document.getElementById('trade-price').value);
+
+        if (!symbol || !quantity || !price) {
+            showStatus('請填寫完整的交易資訊', 'error');
+            return;
+        }
+
+        try {
+            const response = await fetch(`/api/trade/${type}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ userId: USER_ID, symbol, quantity, price })
+            });
+
+            const result = await response.text();
+
+            if (response.ok) {
+                showStatus(`交易成功！已${type === 'buy' ? '買入' : '賣出'} ${symbol}`, 'success');
+                loadPortfolio(); // 重新載入資料
+                // 清空輸入框
+                document.getElementById('trade-symbol').value = '';
+                document.getElementById('trade-quantity').value = '';
+                document.getElementById('trade-price').value = '';
+            } else {
+                showStatus(`交易失敗: ${result}`, 'error');
+            }
+        } catch (error) {
+            showStatus('連線伺服器失敗', 'error');
+        }
+    }
+
+    function showStatus(msg, type) {
+        const el = document.getElementById('status-msg');
+        el.innerText = msg;
+        el.className = `status-msg ${type}`;
+        setTimeout(() => { el.style.display = 'none'; }, 5000);
+    }
+
+    window.onload = loadPortfolio;
+</script>
+
+</body>
+</html>

@@ -1,0 +1,8 @@
+### 1. 建立初始使用者並給予 1,000,000 的資金
+POST http://localhost:8080/api/users
+Content-Type: application/json
+
+{
+  "username": "MyAccount",
+  "cashBalance": 1000000
+}
